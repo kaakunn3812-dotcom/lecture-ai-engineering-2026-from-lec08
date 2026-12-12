@@ -35,6 +35,47 @@ def test_citation_rule():
     assert not gate.check_answer("（第3回・PDF p.12）", searched, [], 2, pages)["expected_lecture"]
 
 
+def test_print_case_shows_cited_page_mismatch(capsys):
+    r = {
+        "id": "lec02-lora",
+        "question": "LoRAは何を固定しますか？",
+        "answer": "元の重みを固定します（第2回・PDF p.99）",
+        "checks": {
+            "citation": True,
+            "searched": True,
+            "no_search_error": True,
+            "expected_lecture": True,
+            "cited_pages_retrieved": False,
+        },
+        "passed": False,
+        "search_errors": [],
+        "retrieved": [(2, 52)],
+        "requests": 2,
+        "latency_sec": 1.2,
+    }
+
+    gate.print_case(r)
+    output = capsys.readouterr().out
+    assert "出典ページが検索結果と一致しません" in output
+    assert "LoRAは何を固定しますか？" in output
+    assert "第2回・PDF p.99" in output
+    assert "第2回 p.99" in output
+    assert "第2回 p.52" in output
+
+
+def test_cited_pages_must_be_retrieved():
+    searched = ["search_materials"]
+    assert gate.check_answer(
+        "固定します（第2回・PDF p.52）", searched, [], 2, {(2, 52)}
+    )["cited_pages_retrieved"]
+    assert not gate.check_answer(
+        "固定します（第2回・PDF p.99）", searched, [], 2, {(2, 52)}
+    )["cited_pages_retrieved"]
+    assert gate.check_answer(
+        "固定します（第2回・PDF p.51, p.52）", searched, [], 2, {(2, 51), (2, 52)}
+    )["cited_pages_retrieved"]
+
+
 def test_case_passes_with_citation(monkeypatch):
     monkeypatch.setattr("app.retrieval.search", lambda *args, **kwargs: [HIT])
     r = gate.run_case(agent_module.agent, CASE, fake_model("元の重みは固定します（第2回・PDF p.52）"))
@@ -54,6 +95,7 @@ def test_case_result_can_be_saved_as_json(monkeypatch):
     r = gate.run_case(agent_module.agent, CASE, fake_model("元の重みは固定します（第2回・PDF p.52）"))
     assert r["cost_usd"] == 0.000123
     metrics = gate.summarize([[r], [r]])
+    assert metrics["cited_pages_retrieved_rate"] == 1.0
     assert metrics["latency_sec_median"] <= metrics["latency_sec_max"]
     json.dumps({"rounds": [[r]], "metrics": metrics})
 
