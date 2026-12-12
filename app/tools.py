@@ -5,6 +5,7 @@
 """
 
 import json
+import random
 from functools import cache
 from pathlib import Path
 
@@ -67,6 +68,84 @@ def search_glossary(query: str) -> str:
         ],
         ensure_ascii=False,
     )
+
+
+def make_quiz(lecture: int) -> str:
+    """指定した回の用語から確認問題を1つ作り、答えとともに返す。
+
+    「第2回の確認問題を出して」のように、復習用の問題を求められたときに使う。
+    """
+    terms = [entry for entry in load_glossary() if entry["lecture"] == lecture]
+    if not terms:
+        available = sorted({entry["lecture"] for entry in load_glossary()})
+        available_text = "、".join(f"第{number}回" for number in available)
+        return json.dumps(
+            {"error": f"第{lecture}回の用語は用意されていません。利用できる回: {available_text}。"},
+            ensure_ascii=False,
+        )
+
+    term = random.choice(terms)
+    return json.dumps(
+        {"question": f"{term['term']}の意味は？", "answer": term["definition"]},
+        ensure_ascii=False,
+    )
+
+
+def find_related_terms(query: str, limit: int = 5) -> list[dict]:
+    """質問から直接関連する用語と、その関連用語を表示用のリストにまとめる。"""
+    q = _normalize(query)
+    if not q:
+        return []
+
+    glossary = load_glossary()
+    by_id = {entry["id"]: entry for entry in glossary}
+    direct: list[dict] = []
+
+    for entry in glossary:
+        names = _names(entry)
+        matched = any(
+            (len(name) >= 3 and (name in q or q in name))
+            for name in names
+        )
+        if not matched:
+            matched = q in _normalize(entry["definition"])
+        if matched:
+            direct.append(entry)
+
+    # 直接一致を優先し、足りなければ各エントリの related をたどる。
+    if limit <= 0:
+        return []
+
+    ordered: list[dict] = []
+    seen: set[str] = set()
+    candidates = direct + [
+        by_id[related_id]
+        for entry in direct
+        for related_id in entry["related"]
+        if related_id in by_id
+    ]
+    for entry in candidates:
+        if entry["id"] in seen:
+            continue
+        seen.add(entry["id"])
+        ordered.append(entry)
+        if len(ordered) >= max(0, limit):
+            break
+
+    return [
+        {
+            "term": entry["term"],
+            "lecture": entry["lecture"],
+            "definition": entry["definition"],
+            "related": entry["related"],
+        }
+        for entry in ordered
+    ]
+
+
+def get_related_terms(query: str, limit: int = 5) -> list[dict]:
+    """find_related_terms の分かりやすい別名。"""
+    return find_related_terms(query, limit)
 
 
 def get_lecture_summary(lecture: int) -> str:

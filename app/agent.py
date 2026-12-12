@@ -80,8 +80,7 @@ FULL_CONTEXT_PROMPT = "<資料>\n{materials}\n</資料>\n\n質問: {question}"
 # モデルは実行時に渡す（テストではAPIを呼ばない TestModel に差し替えるため）
 agent = Agent(instructions=INSTRUCTIONS)
 agent.tool_plain(tools.search_materials)
-
-# TODO(第3回 演習): tools.py に make_quiz を作り、ここで登録しよう
+agent.tool_plain(tools.make_quiz)
 
 # 第5回: 使う MCP サーバーの設定ファイル。Claude Desktop や Cursor と同じ "mcpServers" 形式
 MCP_CONFIG = Path(__file__).resolve().parent / "mcp_servers.json"
@@ -173,6 +172,16 @@ def print_trace(result, elapsed_seconds: float | None = None) -> None:
     print(f"[cost] 生成APIの推定コスト: {cost}（埋め込み・索引構築分は含まない）")
 
 
+def print_related_terms(question: str, limit: int = 5) -> None:
+    """回答に続けて、質問に関係する用語を表示する。"""
+    related = tools.find_related_terms(question, limit=limit)
+    if not related:
+        return
+    print("\n--- related terms ---")
+    for entry in related:
+        print(f"- {entry['term']}（第{entry['lecture']}回）: {entry['definition']}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="学習支援エージェントに質問する")
     parser.add_argument("question", nargs="?")
@@ -220,6 +229,7 @@ def main() -> None:
             raise SystemExit(1)
         elapsed_seconds = perf_counter() - started
         print(result.output)
+        print_related_terms(args.question)
         if args.trace:
             print_trace(result, elapsed_seconds)
 

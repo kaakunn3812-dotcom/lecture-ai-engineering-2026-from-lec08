@@ -34,6 +34,33 @@ def test_search_reports_not_found():
     assert "見つかりませんでした" in tools.search_glossary("存在しない用語xyz")
 
 
+def test_make_quiz_selects_a_term_from_the_requested_lecture(monkeypatch):
+    selected_from = []
+
+    def choose(terms):
+        selected_from.extend(terms)
+        return terms[0]
+
+    monkeypatch.setattr(tools.random, "choice", choose)
+    result = json.loads(tools.make_quiz(2))
+    selected = selected_from[0]
+
+    assert selected_from
+    assert all(term["lecture"] == 2 for term in selected_from)
+    assert result == {
+        "question": f"{selected['term']}の意味は？",
+        "answer": selected["definition"],
+    }
+
+
+def test_make_quiz_reports_when_lecture_has_no_terms():
+    result = json.loads(tools.make_quiz(99))
+    assert result["error"] == (
+        "その回の用語は用意されていません。利用できる回: "
+        "第1回、第2回、第3回、第4回、第6回。"
+    )
+
+
 def test_lecture_summary():
     assert "エージェント" in tools.get_lecture_summary(3)
     assert "まだありません" in tools.get_lecture_summary(99)
@@ -46,3 +73,15 @@ def test_default_question_of_lecture1_is_answerable_from_glossary():
     assert "3レベル" in DEFAULT_QUESTION
     hits = json.loads(tools.search_glossary("3レベル"))
     assert hits[0]["term"] == "宿題の3レベル"
+
+
+def test_find_related_terms_returns_question_terms_and_limit():
+    hits = tools.find_related_terms("LoRAとQLoRAの違い", limit=5)
+    terms = {hit["term"] for hit in hits}
+    assert "LoRA" in terms
+    assert "QLoRA" in terms
+    assert len(hits) <= 5
+
+
+def test_find_related_terms_returns_empty_for_blank_question():
+    assert tools.find_related_terms("") == []
