@@ -4,25 +4,55 @@
 
 <!-- 終わらなかった STEP は、空欄のままでかまいません。 -->
 
-- STEP 1〜3 の判定（合格／不合格）：
-TEST1　合格
-TEST2  不合格：退行ケースのうち 3 件が不合格
-TEST3　合格
-- STEP 2 で不合格になった原因（run の比較とトレースから分かったこと）：
-runの比較
-pass_rate、citation_rate及びexpected_lecture_rateについて、合格のときは1、不合格のときは0となった。
-トレースから分かったこと
-すべてのトレースにおいて、STEP1には出典（第n回）およびページ数の記載があり、STEP2で出典・ページ数の記載がなかった。
+### 判定結果
 
+- STEP 1: 合格
+- STEP 2: 不合格
+  - 退行ケースのうち 3 件が不合格
+- STEP 3: 合格
 
-- 気づき・疑問：
+### STEP 2で不合格になった原因
 
+- **run の比較**
+  - `pass_rate`、`citation_rate`、`expected_lecture_rate` は、合格した場合は `1`、不合格だった場合は `0` になった。
+- **トレースから分かったこと**
+  - STEP 1 の回答には、出典（第N回）とページ番号が記載されていた。
+  - STEP 2 の回答では、出典とページ番号が記載されていなかった。
+
+### 気づき・疑問
+
+合格か不合格かで各レートが `1` または `0` の極端な値になる仕組みが気になった。部分点の出し方や評価基準の作り方についても、疑問がある。
 
 ## 宿題
 
 <!-- 基礎・実装・発展のどれか1つに取り組めば完了です。 -->
 
-- 取り組んだレベル：基礎 / 実装 / 発展
-- やったこと：
-- 結果：
-- 気づき・疑問：
+- **取り組んだレベル:** 実装
+- **やったこと:** 出典に書いたページが、検索で取得したページに含まれるかを確かめる機能を実装した。
+- **結果:** 実装したルールとゲートの実行を確認した。
+
+### 確認ケース
+
+#### ケース 1: p.99を検索していない場合
+
+```bash
+uv run python -c "from app.gate import check_answer; print(check_answer('固定します（第2回・PDF p.99）', ['search_materials'], [], 2, {(2, 52)}))"
+```
+
+```text
+{'citation': True, 'searched': True, 'no_search_error': True, 'expected_lecture': True, 'cited_pages_retrieved': False}
+```
+
+#### ケース 2: p.52を検索した場合
+
+```bash
+uv run python -c "from app.gate import check_answer; print(check_answer('固定します（第2回・PDF p.52）', ['search_materials'], [], 2, {(2, 52)}))"
+```
+
+```text
+{'citation': True, 'searched': True, 'no_search_error': True, 'expected_lecture': True, 'cited_pages_retrieved': True}
+```
+
+### 気づき・疑問
+
+出典ページを検索結果と照合することで、回答に資料にないページ番号が含まれるケースを機械的に検出できることが分かった。
