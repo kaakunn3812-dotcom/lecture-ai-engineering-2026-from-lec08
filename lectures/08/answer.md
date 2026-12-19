@@ -33,7 +33,7 @@
 
 ### 確認ケース
 
-#### ケース 1: p.99を検索していない場合
+#### ケース 1: p.99を検索して照合できなかった場合
 
 ```bash
 uv run python -c "from app.gate import check_answer; print(check_answer('固定します（第2回・PDF p.99）', ['search_materials'], [], 2, {(2, 52)}))"
@@ -43,7 +43,7 @@ uv run python -c "from app.gate import check_answer; print(check_answer('固定�
 {'citation': True, 'searched': True, 'no_search_error': True, 'expected_lecture': True, 'cited_pages_retrieved': False}
 ```
 
-#### ケース 2: p.52を検索した場合
+#### ケース 2: p.52を検索して照合できた場合
 
 ```bash
 uv run python -c "from app.gate import check_answer; print(check_answer('固定します（第2回・PDF p.52）', ['search_materials'], [], 2, {(2, 52)}))"
